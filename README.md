@@ -9,8 +9,8 @@
 
 ---
 
-### 📥 روابط التحميل والتثبيت المباشر على الموبايل:
-- **الرابط المباشر للتشغيل والتثبيت الفوري (بدون كمبيوتر):**  
-  👉 [https://ais-pre-fh54ocajmqjmvxzvisv734-182314852503.europe-west2.run.app](https://ais-pre-fh54ocajmqjmvxzvisv734-182314852503.europe-west2.run.app)
-- **رابط تنزيل ملف الـ APK المباشر من GitHub Releases (بعد رفع المستودع باسم `adaty`):**  
-  👉 `https://github.com/USERNAME/adaty/releases/latest/download/Adaty.apk`
+### 📥 روابط تنزيل ملف الـ APK المباشر (أندرويد):
+- **🔗 رابط التنزيل المباشر لملف الـ APK (نفس طريقة المستودع المباشر):**  
+  👉 [https://github.com/Kett45/Adaty/raw/main/releases/Adaty.apk](https://github.com/Kett45/Adaty/raw/main/releases/Adaty.apk)
+- **🔗 رابط التنزيل المباشر البديل من صفحة الإصدارات (GitHub Releases):**  
+  👉 [https://github.com/Kett45/Adaty/releases/latest/download/Adaty.apk](https://github.com/Kett45/Adaty/releases/latest/download/Adaty.apk)

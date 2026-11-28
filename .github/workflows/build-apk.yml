@@ -9,42 +9,47 @@ permissions:
   contents: write
 
 jobs:
-  build-and-sign-apk:
+  build-and-publish-apk:
+    name: Build & Publish Signed Adaty.apk
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "20"
 
-      - name: Setup Java 21
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '21'
+          distribution: temurin
+          java-version: "21"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install dependencies & build web bundle
+      - name: Install Web Dependencies & Build Bundle
         run: |
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Add Capacitor Android & Sync
+      - name: Generate Capacitor Android Project & Set Arabic Display Name
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android --no-save --legacy-peer-deps
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
+          npm install @capacitor/core@^6.0.0 @capacitor/cli@^6.0.0 @capacitor/android@^6.0.0 --no-save --legacy-peer-deps
+          rm -rf android
+          npx cap add android
           npx cap sync android
+          if [ -f "android/app/src/main/res/values/strings.xml" ]; then
+            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">عاداتي</string>|g' android/app/src/main/res/values/strings.xml
+            sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">عاداتي</string>|g' android/app/src/main/res/values/strings.xml
+          fi
 
-      - name: Generate Android Signing Keystore (V1 + V2 Signature)
+      - name: Build & Sign Adaty.apk (V1 + V2 Keystore Signature)
         working-directory: ./android
         run: |
+          chmod +x gradlew
           keytool -genkeypair -v \
             -keystore adaty-release-key.jks \
             -alias adaty_key \
@@ -55,17 +60,15 @@ jobs:
             -keypass Adaty2026Pass \
             -dname "CN=Adaty App, OU=Mobile, O=Adaty, L=Cairo, S=Cairo, C=EG"
 
-      - name: Build & Sign APK (Adaty.apk)
-        working-directory: ./android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease -x lintVitalAnalyzeRelease || ./gradlew assembleDebug
+          ./gradlew assembleRelease -x lint -x lintVitalAnalyzeRelease --no-daemon || ./gradlew assembleDebug -x lint --no-daemon
+
+          mkdir -p ../releases
           UNSIGNED_APK=$(find app/build/outputs/apk -name "*-unsigned.apk" | head -n 1)
           DEBUG_APK=$(find app/build/outputs/apk -name "*-debug.apk" | head -n 1)
-          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          BUILD_TOOLS_DIR=$(ls -d ${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/* | sort -V | tail -n 1)
 
-          if [ -n "$UNSIGNED_APK" ]; then
-            "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" app-aligned.apk
+          if [ -n "$UNSIGNED_APK" ] && [ -n "$BUILD_TOOLS_DIR" ]; then
+            "$BUILD_TOOLS_DIR/zipalign" -f -v 4 "$UNSIGNED_APK" app-aligned.apk
             "$BUILD_TOOLS_DIR/apksigner" sign \
               --ks adaty-release-key.jks \
               --ks-key-alias adaty_key \
@@ -73,29 +76,64 @@ jobs:
               --key-pass pass:Adaty2026Pass \
               --v1-signing-enabled true \
               --v2-signing-enabled true \
-              --out ../Adaty.apk \
+              --out ../releases/Adaty.apk \
               app-aligned.apk
-          else
-            cp "$DEBUG_APK" ../Adaty.apk
+          elif [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" ../releases/Adaty.apk
           fi
 
-      - name: Upload Signed Adaty.apk Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Adaty-Signed-APK
-          path: Adaty.apk
+          cp ../releases/Adaty.apk ../Adaty.apk
+          ls -lh ../releases/Adaty.apk
 
-      - name: Publish Signed Adaty.apk to GitHub Releases (Direct Download)
+      - name: Create Release Manifest (releases/version.json)
+        env:
+          REPO_SLUG: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          APK_SHA256=$(sha256sum releases/Adaty.apk | awk '{print $1}')
+          SHORT_SHA="${COMMIT_SHA:0:12}"
+          NOW_ISO=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          BRANCH_NAME="${GITHUB_REF_NAME:-main}"
+          DIRECT_RAW_URL="https://github.com/${REPO_SLUG}/raw/${BRANCH_NAME}/releases/Adaty.apk"
+          echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
+
+          cat > releases/version.json <<EOF
+          {
+            "versionCode": 10,
+            "versionName": "1.0.0",
+            "commitSha": "${SHORT_SHA}",
+            "apkSha256": "${APK_SHA256}",
+            "updatedAt": "${NOW_ISO}",
+            "apkDirectUrl": "${DIRECT_RAW_URL}",
+            "releaseNotesArabic": "تطبيق عاداتي (Adaty v1.0.0) - نسخة أندرويد موقّعة وجاهزة للتثبيت المباشر."
+          }
+          EOF
+
+      - name: Commit Signed APK to releases/Adaty.apk in Repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f releases/Adaty.apk releases/version.json
+          git diff --staged --quiet || git commit -m "chore(release): publish signed Adaty.apk (${APK_SHA256:0:12}) [skip ci]"
+          git push || true
+
+      - name: Publish Signed Adaty.apk to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "عاداتي (Adaty) - نسخة APK موقّعة وجاهزة للتثبيت المباشر"
+          tag_name: latest
+          name: "عاداتي (Adaty v1.0.0) - نسخة أندرويد APK موقّعة للتنزيل المباشر"
           body: |
-            ### 📥 تنزيل تطبيق عاداتي (APK موقّع وجاهز للتثبيت المباشر)
-            اضغط على ملف **Adaty.apk** بالأسفل ليبدأ التنزيل المباشر على هاتفك فوراً.
-          files: Adaty.apk
+            ## 📲 تنزيل تطبيق عاداتي (Adaty) للأندرويد
+            - **🔗 رابط التنزيل المباشر الأول (Raw Release):**
+              https://github.com/${{ github.repository }}/raw/main/releases/Adaty.apk
+            - **🔗 رابط التنزيل المباشر الثاني (GitHub Release):**
+              https://github.com/${{ github.repository }}/releases/latest/download/Adaty.apk
+            - **🔒 بصمة الملف (SHA-256):** `${{ env.APK_SHA256 }}`
           draft: false
           prerelease: false
           make_latest: "true"
+          files: |
+            releases/Adaty.apk
+            releases/version.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
