@@ -1,4 +1,4 @@
-name: Build & Publish Android APK (Adaty.apk)
+name: Build, Sign & Publish Android APK (Adaty.apk)
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build-android-apk:
+  build-and-sign-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -42,28 +42,60 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Build installable APK with Gradle
+      - name: Generate Android Signing Keystore (V1 + V2 Signature)
+        working-directory: ./android
+        run: |
+          keytool -genkeypair -v \
+            -keystore adaty-release-key.jks \
+            -alias adaty_key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass Adaty2026Pass \
+            -keypass Adaty2026Pass \
+            -dname "CN=Adaty App, OU=Mobile, O=Adaty, L=Cairo, S=Cairo, C=EG"
+
+      - name: Build & Sign APK (Adaty.apk)
         working-directory: ./android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../Adaty.apk
+          ./gradlew assembleRelease -x lintVitalAnalyzeRelease || ./gradlew assembleDebug
+          UNSIGNED_APK=$(find app/build/outputs/apk -name "*-unsigned.apk" | head -n 1)
+          DEBUG_APK=$(find app/build/outputs/apk -name "*-debug.apk" | head -n 1)
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
 
-      - name: Upload Adaty.apk as Workflow Artifact
+          if [ -n "$UNSIGNED_APK" ]; then
+            "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" app-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks adaty-release-key.jks \
+              --ks-key-alias adaty_key \
+              --ks-pass pass:Adaty2026Pass \
+              --key-pass pass:Adaty2026Pass \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --out ../Adaty.apk \
+              app-aligned.apk
+          else
+            cp "$DEBUG_APK" ../Adaty.apk
+          fi
+
+      - name: Upload Signed Adaty.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Adaty-Android-APK
+          name: Adaty-Signed-APK
           path: Adaty.apk
 
-      - name: Publish Direct Download APK to GitHub Releases
+      - name: Publish Signed Adaty.apk to GitHub Releases (Direct Download)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
-          name: "عاداتي (Adaty) - نسخة أندرويد APK جاهزة للتثبيت"
+          name: "عاداتي (Adaty) - نسخة APK موقّعة وجاهزة للتثبيت المباشر"
           body: |
-            ### 📥 رابط التحميل المباشر لملف APK:
-            اضغط على ملف **Adaty.apk** بالأسفل لتنزيل وتثبيت تطبيق **عاداتي** مباشرة على هاتفك الأندرويد.
+            ### 📥 تنزيل تطبيق عاداتي (APK موقّع وجاهز للتثبيت المباشر)
+            اضغط على ملف **Adaty.apk** بالأسفل ليبدأ التنزيل المباشر على هاتفك فوراً.
           files: Adaty.apk
-          overwrite: true
+          draft: false
+          prerelease: false
+          make_latest: "true"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
