@@ -1,0 +1,11 @@
+{
+  "name": "عاداتي (Adaty)",
+  "description": "تطبيق متابعة العادات الشهرية والأهداف والملاحظات والمنبهات بدون إنترنت.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
