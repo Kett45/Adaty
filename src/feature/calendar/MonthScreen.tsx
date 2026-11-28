@@ -6,8 +6,10 @@ import {
   ChevronRight,
   ChevronUp,
   CornerDownLeft,
+  Flame,
   ListFilter,
   Plus,
+  Snowflake,
   X,
 } from 'lucide-react';
 import { useApp } from '../../core/AppContext';
@@ -30,7 +32,21 @@ import {
 } from '../../core/goalNoteUtils';
 import { HABIT_COLORS } from '../../core/habitUtils';
 import { getMotionConfig } from '../../core/animationSystem';
+import { MotionTier } from '../../data/models';
 import { CompactGoalRow } from '../goals/KeepChecklistComponents';
+import {
+  calculateMonthlyFreezeSummary,
+  computeHabitStreakDetail,
+  FreezeWalletState,
+  HabitStreakDetail,
+  loadFreezeWallet,
+  saveFreezeWallet,
+} from '../streak/streakSystem';
+import {
+  AnimatedMascotAvatar,
+  FLAME_LEVEL_META,
+  StreakStudioModal,
+} from '../streak/FlameMascotComponents';
 
 export const MonthScreen: React.FC = () => {
   const {
@@ -46,6 +62,8 @@ export const MonthScreen: React.FC = () => {
     quickAddGoal,
     toggleGoalDone,
     deleteGoalWithUndo,
+    updateSettings,
+    showToast,
     t,
   } = useApp();
 
@@ -60,6 +78,80 @@ export const MonthScreen: React.FC = () => {
   const [goalsExpanded, setGoalsExpanded] = useState<boolean>(true);
   const [quickGoalText, setQuickGoalText] = useState<string>('');
   const [showMonthDaysModal, setShowMonthDaysModal] = useState<boolean>(false);
+  const [showStreakStudio, setShowStreakStudio] = useState<boolean>(false);
+  const [freezeWallet, setFreezeWallet] = useState<FreezeWalletState>(() =>
+    loadFreezeWallet(monthKey)
+  );
+
+  const freezeSummary = useMemo(
+    () =>
+      calculateMonthlyFreezeSummary(
+        monthKey,
+        habits,
+        dayEntries,
+        freezeWallet,
+        todayISO
+      ),
+    [monthKey, habits, dayEntries, freezeWallet, todayISO]
+  );
+
+  const streakDetailsByHabit = useMemo(() => {
+    const map: Record<string, HabitStreakDetail> = {};
+    let autoPool = freezeSummary.remainingCount;
+    for (const h of habits) {
+      const det = computeHabitStreakDetail(
+        h,
+        dayEntries,
+        selectedDate,
+        freezeWallet,
+        autoPool
+      );
+      map[h.id] = det;
+      if (det.isFrozen && autoPool > 0) {
+        autoPool = Math.max(0, autoPool - 1);
+      }
+    }
+    return map;
+  }, [habits, dayEntries, selectedDate, freezeWallet, freezeSummary.remainingCount]);
+
+  const bestStreakDetail = useMemo(() => {
+    return Object.values(streakDetailsByHabit).reduce<
+      HabitStreakDetail | undefined
+    >(
+      (best, cur) => (!best || cur.streak > best.streak ? cur : best),
+      undefined
+    );
+  }, [streakDetailsByHabit]);
+
+  const anyFrozen = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isFrozen),
+    [streakDetailsByHabit]
+  );
+
+  const handleActivateManualFreeze = (habitId: string, dateISO: string) => {
+    if (freezeSummary.remainingCount <= 0) return;
+    const existing = freezeWallet.manualFrozenDatesByHabit[habitId] || [];
+    if (existing.includes(dateISO)) return;
+
+    const nextWallet: FreezeWalletState = {
+      ...freezeWallet,
+      manualFrozenDatesByHabit: {
+        ...freezeWallet.manualFrozenDatesByHabit,
+        [habitId]: [...existing, dateISO],
+      },
+    };
+    setFreezeWallet(nextWallet);
+    saveFreezeWallet(nextWallet);
+    showToast(
+      isAr
+        ? '🧊 تم تفعيل درع التجميد لحماية سلسلة العادة!'
+        : '🧊 Frost-Schutzschild für diese Gewohnheit aktiviert!'
+    );
+  };
+
+  const handleChangeMotionTier = async (tier: MotionTier) => {
+    await updateSettings({ motionTier: tier });
+  };
 
   const orderedWeekdays = useMemo(
     () => getOrderedWeekdays(settings.firstDayOfWeek, settings.language),
@@ -270,6 +362,72 @@ export const MonthScreen: React.FC = () => {
             {t('monthPickerBtn')}
           </button>
         </div>
+
+        {/* Phase 9: Month Streak Flame, Mascot & Freeze Shields Bar */}
+        <button
+          type="button"
+          onClick={() => setShowStreakStudio(true)}
+          className="w-full px-2.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-start active:scale-[0.99] transition"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AnimatedMascotAvatar
+              level={bestStreakDetail?.level || 'spark'}
+              mood={
+                anyFrozen
+                  ? 'frozen'
+                  : (bestStreakDetail?.streak || 0) >= 7
+                  ? 'proud'
+                  : 'happy'
+              }
+              isFrozen={anyFrozen}
+              motionTier={settings.motionTier}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {isAr
+                  ? `شعلة الشهر: ${
+                      FLAME_LEVEL_META[bestStreakDetail?.level || 'none'].nameAr
+                    }`
+                  : `Monats-Flamme: ${
+                      FLAME_LEVEL_META[bestStreakDetail?.level || 'none'].nameDe
+                    }`}
+              </p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {isAr
+                  ? `أطول سلسلة نشطة: ${formatDigits(
+                      bestStreakDetail?.streak || 0,
+                      settings.language,
+                      settings.numberStyle
+                    )} يوم · اضغط لعرض شعلول ودروع التجميد`
+                  : `Aktive Serie: ${formatDigits(
+                      bestStreakDetail?.streak || 0,
+                      settings.language,
+                      settings.numberStyle
+                    )} Tage · Tippen für Maskottchen & Frost`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 text-xs font-extrabold tabular-nums">
+              <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+              {formatDigits(
+                bestStreakDetail?.streak || 0,
+                settings.language,
+                settings.numberStyle
+              )}
+            </span>
+            <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300 text-xs font-extrabold tabular-nums">
+              <Snowflake className="w-3.5 h-3.5 text-sky-500" />
+              {formatDigits(
+                freezeSummary.remainingCount,
+                settings.language,
+                settings.numberStyle
+              )}
+            </span>
+          </div>
+        </button>
       </DesignCard>
 
       {/* Google-Calendar-style Month Grid with Week Number column */}
@@ -632,6 +790,21 @@ export const MonthScreen: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Streak & Character Studio Drawer */}
+      <StreakStudioModal
+        isOpen={showStreakStudio}
+        onClose={() => setShowStreakStudio(false)}
+        habits={habits}
+        streakDetailsByHabit={streakDetailsByHabit}
+        freezeSummary={freezeSummary}
+        selectedDate={selectedDate}
+        language={settings.language}
+        numberStyle={settings.numberStyle}
+        motionTier={settings.motionTier}
+        onActivateManualFreeze={handleActivateManualFreeze}
+        onChangeMotionTier={handleChangeMotionTier}
+      />
     </div>
   );
 };

@@ -20,6 +20,7 @@ import {
 import { formatDigits } from '../../core/dateUtils';
 import { getKeepColorStyle } from '../../core/goalNoteUtils';
 import { Note } from '../../data/models';
+import { AnimatedMascotAvatar } from '../streak/FlameMascotComponents';
 
 export const NotesListScreen: React.FC = () => {
   const {
@@ -263,9 +264,15 @@ export const NotesListScreen: React.FC = () => {
 
       {/* Block 2: Notes Grid or List */}
       {filteredNotes.length === 0 ? (
-        <DesignCard className="text-center py-8 px-4 space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
-            <FileText className="w-6 h-6" />
+        <DesignCard className="text-center py-7 px-4 space-y-3">
+          <div className="flex justify-center">
+            <AnimatedMascotAvatar
+              level="ember"
+              mood="sleepy"
+              isFrozen={false}
+              motionTier={settings.motionTier}
+              size="md"
+            />
           </div>
           <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
             {t('noteEmptyTitle')}

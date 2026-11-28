@@ -25,6 +25,7 @@ import {
 } from '../../core/goalNoteUtils';
 import { Goal } from '../../data/models';
 import { CompactGoalRow } from './KeepChecklistComponents';
+import { AnimatedMascotAvatar } from '../streak/FlameMascotComponents';
 
 export const GoalsListScreen: React.FC = () => {
   const {
@@ -270,9 +271,15 @@ export const GoalsListScreen: React.FC = () => {
 
       {/* Block 4: Compact Goals List (~40dp rows) */}
       {periodGoals.length === 0 ? (
-        <DesignCard className="text-center py-8 px-4 space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
-            <Target className="w-6 h-6" />
+        <DesignCard className="text-center py-7 px-4 space-y-3">
+          <div className="flex justify-center">
+            <AnimatedMascotAvatar
+              level="spark"
+              mood="happy"
+              isFrozen={false}
+              motionTier={settings.motionTier}
+              size="md"
+            />
           </div>
           <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
             {t('goalEmptyTitle')}

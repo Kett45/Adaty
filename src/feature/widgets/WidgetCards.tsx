@@ -448,9 +448,19 @@ export const TodayHabitsWidgetCard: React.FC<BaseWidgetCardProps> = ({
           onClick={() => navigate('home')}
           className="min-h-[38px] px-2 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-start transition min-w-0"
         >
-          {/* Static Streak Flame Badge (Static Vector Image - Zero Continuous CPU Animation) */}
-          <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-            <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
+          {/* Static Streak Flame & Character Image (Static Image Only - Zero Continuous CPU Animation) */}
+          <div className="w-9 h-9 rounded-xl bg-slate-900 border border-amber-500/40 overflow-hidden flex items-center justify-center shrink-0">
+            <img
+              src={
+                bestStreak >= 30
+                  ? '/assets/streak/flame_legendary.jpg'
+                  : bestStreak >= 3
+                  ? '/assets/streak/flame_hero.jpg'
+                  : '/assets/streak/flame_ember.jpg'
+              }
+              alt="Streak Flame"
+              className="w-full h-full object-cover"
+            />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

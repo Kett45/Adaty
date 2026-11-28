@@ -275,3 +275,35 @@ export type DatabaseCollections = {
   feedback: FeedbackItem[];
   settings: AppSettings[];
 };
+
+export async function exportAllDatabaseStores(): Promise<DatabaseCollections> {
+  const result = {} as DatabaseCollections;
+  for (const storeName of STORE_NAMES) {
+    const items = await getAllFromStore<unknown>(storeName);
+    (result as Record<string, unknown[]>)[storeName] = items;
+  }
+  return result;
+}
+
+export async function restoreAllDatabaseStores(
+  collections: Partial<DatabaseCollections>
+): Promise<void> {
+  const db = await openDatabase();
+  for (const storeName of STORE_NAMES) {
+    const items = (collections as Record<string, unknown[]>)[storeName];
+    if (!Array.isArray(items)) continue;
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      store.clear();
+      for (const item of items) {
+        if (item && typeof item === 'object') {
+          store.put(item);
+        }
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+}
+

@@ -1,10 +1,27 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { Flame, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Crown,
+  Droplets,
+  Flame,
+  Snowflake,
+  Sparkles,
+} from 'lucide-react';
 import { useApp } from '../../core/AppContext';
 import { DesignCard } from '../../core/DesignSystem';
 import { formatDigits } from '../../core/dateUtils';
 import { getMotionConfig } from '../../core/animationSystem';
+import {
+  AnimatedMascotAvatar,
+  FLAME_LEVEL_META,
+  MOOD_META,
+} from '../streak/FlameMascotComponents';
+import {
+  FlameLevel,
+  HabitStreakDetail,
+  MascotMood,
+  MonthlyFreezeSummary,
+} from '../streak/streakSystem';
 
 const CONFETTI_PIECES = [
   { x: -75, y: -38, color: 'bg-amber-400', delay: 0 },
@@ -20,9 +37,28 @@ export const DayScoreCard: React.FC<{
   completedCount: number;
   percent: number;
   isPerfectDay: boolean;
-}> = ({ scheduledCount, completedCount, percent, isPerfectDay }) => {
+  bestStreakDetail?: HabitStreakDetail;
+  anyFrozen?: boolean;
+  anyMelting?: boolean;
+  anyAtRisk?: boolean;
+  freezeSummary?: MonthlyFreezeSummary;
+  onOpenStreakStudio?: () => void;
+}> = ({
+  scheduledCount,
+  completedCount,
+  percent,
+  isPerfectDay,
+  bestStreakDetail,
+  anyFrozen = false,
+  anyMelting = false,
+  anyAtRisk = false,
+  freezeSummary,
+  onOpenStreakStudio,
+}) => {
   const { settings, t } = useApp();
+  const isAr = settings.language === 'ar';
   const motionCfg = getMotionConfig(settings.motionTier);
+  const [hideMascotBanner, setHideMascotBanner] = useState(false);
 
   const radius = 26;
   const circumference = 2 * Math.PI * radius;
@@ -36,9 +72,39 @@ export const DayScoreCard: React.FC<{
     return t('dayScoreSubPartial');
   };
 
+  const bestStreak = bestStreakDetail?.streak || 0;
+  const bestLevel: FlameLevel = bestStreakDetail?.level || 'none';
+
+  // Determine character mood and whether character should appear or hide quietly
+  const mascotMood: MascotMood = isPerfectDay
+    ? 'celebrating'
+    : anyFrozen
+    ? 'frozen'
+    : anyAtRisk && percent < 50
+    ? 'worried'
+    : bestStreak >= 7 || percent >= 75
+    ? 'proud'
+    : bestStreak >= 3 || completedCount > 0
+    ? 'happy'
+    : 'sleepy';
+
+  // Character appears at milestones, perfect days, active freeze/melt, at-risk streaks, or active progress; hides when nothing is happening
+  const shouldShowMascotCompanion =
+    !hideMascotBanner &&
+    scheduledCount > 0 &&
+    (isPerfectDay ||
+      anyFrozen ||
+      anyMelting ||
+      anyAtRisk ||
+      bestStreak >= 3 ||
+      bestLevel === 'ember');
+
+  const moodMeta = MOOD_META[mascotMood];
+  const levelMeta = FLAME_LEVEL_META[bestLevel];
+
   return (
-    <DesignCard className="relative overflow-hidden">
-      {/* Gentle non-flashing confetti burst on 100% Perfect Day */}
+    <DesignCard className="relative overflow-hidden space-y-2.5">
+      {/* Gentle non-flashing (< 3 Hz) confetti burst on 100% Perfect Day */}
       {isPerfectDay && motionCfg.enableParticles && (
         <div
           aria-hidden="true"
@@ -55,7 +121,7 @@ export const DayScoreCard: React.FC<{
                 scale: [0.5, 1.15, 0.7],
               }}
               transition={{
-                duration: 1.35,
+                duration: 1.45,
                 delay: p.delay,
                 ease: 'easeOut',
               }}
@@ -89,21 +155,21 @@ export const DayScoreCard: React.FC<{
               strokeDasharray={circumference}
               animate={{ strokeDashoffset: strokeOffset }}
               transition={motionCfg.springTransition}
-              className={
-                isPerfectDay
-                  ? 'text-emerald-500'
-                  : 'text-amber-500'
-              }
+              className={isPerfectDay ? 'text-emerald-500' : 'text-amber-500'}
             />
           </svg>
           <span className="absolute text-xs font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
-            {formatDigits(`${percent}%`, settings.language, settings.numberStyle)}
+            {formatDigits(
+              `${percent}%`,
+              settings.language,
+              settings.numberStyle
+            )}
           </span>
         </div>
 
         {/* Center: Score Summary Text */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
               {t('dayScoreTitle')}
             </h2>
@@ -117,27 +183,145 @@ export const DayScoreCard: React.FC<{
                 settings.numberStyle
               )}
             </span>
+            {freezeSummary && (
+              <span
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-300 text-[10px] font-extrabold tabular-nums"
+                title={
+                  isAr
+                    ? 'دروع تجميد السلسلة المتبقية هذا الشهر'
+                    : 'Verbleibende Frost-Schutzschilde'
+                }
+              >
+                <Snowflake className="w-2.5 h-2.5" />
+                {formatDigits(
+                  freezeSummary.remainingCount,
+                  settings.language,
+                  settings.numberStyle
+                )}
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
             {getSubtitle()}
           </p>
         </div>
 
-        {/* Right: Perfect Day or Streak Flame badge */}
-        <div
-          className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border transition ${
-            isPerfectDay
+        {/* Right: Interactive Streak Flame / Freeze Button */}
+        <button
+          type="button"
+          onClick={onOpenStreakStudio}
+          className={`min-w-[48px] h-12 px-2.5 rounded-2xl flex flex-col items-center justify-center shrink-0 border transition active:scale-95 ${
+            anyFrozen
+              ? 'bg-sky-500/15 border-sky-500/40 text-sky-500'
+              : isPerfectDay
               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
+              : bestLevel === 'legendary'
+              ? 'bg-gradient-to-br from-amber-500/20 to-fuchsia-500/20 border-amber-400/60 text-amber-500'
               : 'bg-amber-500/15 border-amber-500/30 text-amber-500'
           }`}
+          title={
+            isAr
+              ? 'افتح الشعلة وشخصية شعلول'
+              : 'Flamme & Maskottchen öffnen'
+          }
         >
-          {isPerfectDay ? (
-            <Sparkles className="w-5 h-5" />
-          ) : (
-            <Flame className="w-5 h-5" />
-          )}
-        </div>
+          <div className="flex items-center gap-0.5">
+            {anyFrozen ? (
+              <Snowflake className="w-4 h-4 text-sky-500" />
+            ) : bestLevel === 'legendary' ? (
+              <Crown className="w-4 h-4 text-amber-400 fill-amber-400" />
+            ) : isPerfectDay ? (
+              <Sparkles className="w-4 h-4" />
+            ) : (
+              <Flame
+                className={`w-4 h-4 ${
+                  bestStreak >= 3 ? 'fill-amber-500 text-amber-500' : ''
+                }`}
+              />
+            )}
+            {bestStreak > 0 && (
+              <span className="text-xs font-extrabold tabular-nums">
+                {formatDigits(
+                  bestStreak,
+                  settings.language,
+                  settings.numberStyle
+                )}
+              </span>
+            )}
+          </div>
+          <span className="text-[9px] font-bold opacity-85 truncate max-w-[56px]">
+            {anyFrozen
+              ? isAr
+                ? 'مُجمدة'
+                : 'Frost'
+              : bestStreak >= 3
+              ? isAr
+                ? levelMeta.nameAr.split(' ')[0]
+                : 'Serie'
+              : isAr
+              ? 'شعلول'
+              : 'Funki'}
+          </span>
+        </button>
       </div>
+
+      {/* Character Companion Appearance Bar (Appears when active, hides when quiet) */}
+      <AnimatePresence>
+        {shouldShowMascotCompanion && (
+          <motion.div
+            initial={
+              motionCfg.tier === 'off'
+                ? { opacity: 1 }
+                : { opacity: 0, height: 0, y: -4 }
+            }
+            animate={{ opacity: 1, height: 'auto', y: 0 }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={motionCfg.springTransition}
+            className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2.5 ${moodMeta.accentClass}`}
+          >
+            <button
+              type="button"
+              onClick={onOpenStreakStudio}
+              className="flex-1 flex items-center gap-2.5 text-start min-w-0"
+            >
+              <AnimatedMascotAvatar
+                level={bestLevel}
+                mood={mascotMood}
+                isFrozen={anyFrozen}
+                motionTier={settings.motionTier}
+                size="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-extrabold">
+                    {isAr ? moodMeta.labelAr : moodMeta.labelDe}
+                  </span>
+                  {anyMelting && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold">
+                      <Droplets className="w-2.5 h-2.5 text-sky-400" />
+                      <span>
+                        {isAr ? 'ذاب الجليد!' : 'Eis geschmolzen!'}
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] opacity-90 truncate">
+                  {isAr ? moodMeta.msgAr : moodMeta.msgDe}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHideMascotBanner(true)}
+              className="px-2 py-1 rounded-lg text-[10px] font-bold opacity-70 hover:opacity-100 shrink-0"
+              title={isAr ? 'إخفاء مؤقتاً' : 'Ausblenden'}
+            >
+              {isAr ? 'إخفاء' : 'Aus'}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </DesignCard>
   );
 };

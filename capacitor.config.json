@@ -1,0 +1,9 @@
+{
+  "appId": "com.adaty.habittracker",
+  "appName": "عاداتي",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

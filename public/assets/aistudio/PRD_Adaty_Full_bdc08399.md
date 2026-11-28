@@ -10,8 +10,8 @@ The builder keeps this list and every ❌ inside the phases up to date IN THIS F
 - ✅ Phase 6: الصوت والصور والمؤقت والستوب واتش والساعة العالمية (Sounds, images, ringing screen, Timer, Stopwatch, World clock)
 - ✅ Phase 7: الودجتس (Widgets)
 - ✅ Phase 8: الصوت والكاميرا وشريط اليوم (Voice, quick camera and day timeline)
-- ❌ Phase 9: الشعلة والشخصيات والحركة (Streak flame, characters, animation polish)
-- ❌ Phase 10: التحليل والتصدير واللمسات الأخيرة (Stats, export, final polish)
+- ✅ Phase 9: الشعلة والشخصيات والحركة (Streak flame, characters, animation polish)
+- ✅ Phase 10: التحليل والتصدير واللمسات الأخيرة (Stats, export, final polish)
 </progress_tracker>
 
 <phase_routine>
@@ -222,8 +222,8 @@ Printed monthly sheet: rows = days, columns = hours 7 to 22, chart scale 2 to 18
 - ✅ Mic button (Telegram-style): grows while pressed, pulsing ring, live waveform, lock arrow slides up and snaps into a lock icon, slide-to-cancel shows the mic shrinking into a trash can.
 - ✅ Camera button: soft shutter flash (never a harsh strobe), the photo shrinks and flies into the "Day files" row, thumbnail pops in.
 - ✅ Alarm ringing screen: background image with slow subtle motion, big buttons with press feedback, snooze countdown ring.
-- ❌ Streak flame and characters: see streak_system; includes idle loops, reactions, transitions between levels, freeze/melt, milestone celebrations.
-- ❌ Empty states and first-run guide: short friendly character animations.
+- ✅ Streak flame and characters: see streak_system; includes idle loops, reactions, transitions between levels, freeze/melt, milestone celebrations.
+- ✅ Empty states and first-run guide: short friendly character animations.
 - ✅ Theme and language switch: smooth cross-fade, no flash of the wrong colors.
 - ✅ Widgets: static images only; tapping updates instantly (no animation possible), but the app's matching animation plays when the app is opened next.
 </catalog>
@@ -421,50 +421,50 @@ Defaults if he does not care: Saturday, follow language, past days editable and 
 <step id="9" name="الشعلة والشخصيات والحركة (Streak flame, characters, animation polish)">
 <streak_system>
 <creative_freedom>The user does NOT want a fixed script. Be creative: many looks, animations and behaviors. Show him your idea list in simple words first, then build. All visuals are Nano Banana illustrations shaped as characters, animated with Lottie/Rive.</creative_freedom>
-- ❌ Streak starts after 3 consecutive days of a habit (Duolingo-inspired, richer).
-- ❌ Flame levels that grow with the streak (spark, normal, big, blazing, legendary), each with its own look.
-- ❌ Freeze when a day is missed (ice flame / frozen character). Offer: limited freezes per month, earn freezes with perfect days, or a manual use button. Show clearly when a freeze is active and when it melts.
-- ❌ Characters appear and disappear: a mascot shows up at milestones, cheers, sleeps, gets sad when a streak breaks, hides when nothing is happening, returns on a good day.
-- ❌ The flame can fade, shrink to an ember, flicker, vanish and reappear (a small ember returns when the user starts again).
-- ❌ Moods: happy, proud, sleepy, worried, frozen, celebrating.
-- ❌ Milestones (3, 7, 14, 30, 60, 100 days): special animations and rewards. Confetti on a perfect day.
-- ❌ Shown in habit rows, day header, month screen and widgets (widgets: static images only).
-- ❌ Branches: streak across month and year boundaries, habit added mid-streak, habit deleted or archived, habit scheduled only on some days (missed day vs not-scheduled day), editing a past day that changes a streak (recalculate and animate sensibly), phone date changed, number habit reaching target late, several habits at the same milestone at once (queue celebrations, never stack them), many characters on screen (limit), freeze used twice in a row.
+- ✅ Streak starts after 3 consecutive days of a habit (Duolingo-inspired, richer).
+- ✅ Flame levels that grow with the streak (spark, normal, big, blazing, legendary), each with its own look.
+- ✅ Freeze when a day is missed (ice flame / frozen character). Offer: limited freezes per month, earn freezes with perfect days, or a manual use button. Show clearly when a freeze is active and when it melts.
+- ✅ Characters appear and disappear: a mascot shows up at milestones, cheers, sleeps, gets sad when a streak breaks, hides when nothing is happening, returns on a good day.
+- ✅ The flame can fade, shrink to an ember, flicker, vanish and reappear (a small ember returns when the user starts again).
+- ✅ Moods: happy, proud, sleepy, worried, frozen, celebrating.
+- ✅ Milestones (3, 7, 14, 30, 60, 100 days): special animations and rewards. Confetti on a perfect day.
+- ✅ Shown in habit rows, day header, month screen and widgets (widgets: static images only).
+- ✅ Branches: streak across month and year boundaries, habit added mid-streak, habit deleted or archived, habit scheduled only on some days (missed day vs not-scheduled day), editing a past day that changes a streak (recalculate and animate sensibly), phone date changed, number habit reaching target late, several habits at the same milestone at once (queue celebrations, never stack them), many characters on screen (limit), freeze used twice in a row.
 </streak_system>
 <tasks>
-- ❌ Build the flame/character system above with all art from Nano Banana (dark/light variants).
-- ❌ Full animation pass over the whole app against the animation_system catalog and animation_branches; every animation rated in simple words (strong / ok / weak); weak ones rebuilt and reported.
-- ❌ Test the Full / Lite / Off tiers and reduce-motion on the phone.
+- ✅ Build the flame/character system above with all art from Nano Banana (dark/light variants).
+- ✅ Full animation pass over the whole app against the animation_system catalog and animation_branches; every animation rated in simple words (strong / ok / weak); weak ones rebuilt and reported.
+- ✅ Test the Full / Lite / Off tiers and reduce-motion on the phone.
 </tasks>
 <done_when>
-- ❌ Flame grows, freezes and melts; characters appear and disappear as described.
-- ❌ App stays smooth in Full mode and still looks good in Lite mode.
+- ✅ Flame grows, freezes and melts; characters appear and disappear as described.
+- ✅ App stays smooth in Full mode and still looks good in Lite mode.
 </done_when>
 </step>
 
 <step id="10" name="التحليل والتصدير واللمسات الأخيرة (Stats, export, final polish)">
 <tasks>
-- ❌ Local monthly stats, no AI: completion rate, best and worst days and habits, streaks, weekday patterns, weak periods (slots or days with low completion) with plain-language conclusions in both languages.
-- ❌ Monthly score chart (replaces the paper's 2–18 scale); goal completion shown as a small ring per month and per week.
-- ❌ Month view marks good and bad days; opening a bad day shows its note and recordings.
-- ❌ FLEXIBLE EXPORT screen: the user can export ANY period, as many times as he wants, each time with a different choice: today, a chosen day, a week (by week number), a month (pick any month), the whole year, a custom date range (from date to date), or everything. Quick presets plus a date-range picker. Also "pick specific days" (select days on a calendar).
-- ❌ Choose what goes inside (all on by default): habits and checks, goals with steps, day notes, alarms and timers settings, stats, voice recordings, photos. Show an estimate of the file size before exporting, and a "light version without audio and photos" switch (text only) for AI models that cannot take big files.
-- ❌ The export is ONE ZIP, shared via the Android share sheet (or saved to the phone), always complete for the chosen period: every day in the range includes ALL its material (notes, habits, goals, all voice recordings, all photos). Folder structure inside the ZIP: README.txt (explains everything in simple words), report.md (readable summary of the whole range: per-day table, notes, goals, stats, list of media per day), data.json (all structured data for the range), entries.csv, and a folder per day: days/2026-12-08/ containing notes/ (each note as a readable .md file with its lists), audio/ (recordings named by time), photos/ (named by time) and files/ (everything shared from other apps). Free notes without a date go in a notes/ folder at the top. Media names also appear inside data.json and report.md so an AI model can match them.
-- ❌ Export history: a small list of previous exports (period, size, date) with re-share and delete; exports never change the app's data.
-- ❌ Large exports: show progress with cancel, work in the background without freezing the app, split into several ZIP parts if the size is very large (user can choose the part size), and never lose data if cancelled.
-- ❌ "Copy for AI" button: a ready prompt plus the report text.
-- ❌ Full backup and restore to one local file (including recordings), and restore on another phone.
-- ❌ Nightly summary notification with the day score (can be turned off).
-- ❌ Copy last month's habits, slots and goals into a new month.
-- ❌ MONTH IN REVIEW: a screen of swipeable cards for any past or current month (like a story), plus a beautiful ready-to-share image. Contents: month name, completion percent, perfect days, best habit, longest streak, goals completed, best week, a short friendly sentence, the mascot reacting to the result. Several card styles, dark and light, Arabic and German (mirrored). Share as an image through the share sheet. Privacy switch to hide habit names and notes in the shared image. Current month shows "so far". Branches: month with little or no data, very long habit names, many streaks, image size and quality, sharing while the month is still running.
-- ❌ SMART REMINDERS (notifications, not alarms): uses the per-habit settings from phase 2. Flexible habits: a gentle reminder at the chosen time and, if still not done, one last gentle reminder near the end of the day. Time-bound habits: one reminder shortly before the window ends; after the window they are marked missed and never nag. Rules: never remind if already done; never during sleep hours; at most a limit per day (user sets, default 3); optional grouping into one notification ("3 habits left today"); action buttons Done / Remind me in 1 hour / Skip today right in the notification; global on/off and per-habit on/off; respects do-not-disturb. Scheduled with the system scheduler from events (no polling). Branches: habit checked from a widget while a reminder is pending (cancel it), habit edited or deleted, sleep time changed, midnight rollover, phone restarted, timezone change, reminders for archived habits, notification permission denied (explain and degrade gracefully).
-- ❌ If this phase is too big, split it into 10A (stats, month in review, export, backup) and 10B (reminders, feedback polish, final test) and tell the user in simple words.
-- ❌ Final full test of every step, every branch in known_branches, both languages, both themes, all animation tiers.
-- ❌ Branches: empty period, range with only some days having data, huge export (many recordings and photos; show progress and size), export while recording or shooting, date range where start is after end, exporting a period that includes days that were edited just now, month with 28-31 days, a photo or audio file missing on disk (note it in the report, do not fail), duplicate file names, very long ZIP names, share target that cannot take big files, restore of a corrupted or older-version file, not enough storage, month with no data, stats with only a few days of data (say "not enough data yet" instead of fake conclusions).
+- ✅ Local monthly stats, no AI: completion rate, best and worst days and habits, streaks, weekday patterns, weak periods (slots or days with low completion) with plain-language conclusions in both languages.
+- ✅ Monthly score chart (replaces the paper's 2–18 scale); goal completion shown as a small ring per month and per week.
+- ✅ Month view marks good and bad days; opening a bad day shows its note and recordings.
+- ✅ FLEXIBLE EXPORT screen: the user can export ANY period, as many times as he wants, each time with a different choice: today, a chosen day, a week (by week number), a month (pick any month), the whole year, a custom date range (from date to date), or everything. Quick presets plus a date-range picker. Also "pick specific days" (select days on a calendar).
+- ✅ Choose what goes inside (all on by default): habits and checks, goals with steps, day notes, alarms and timers settings, stats, voice recordings, photos. Show an estimate of the file size before exporting, and a "light version without audio and photos" switch (text only) for AI models that cannot take big files.
+- ✅ The export is ONE ZIP, shared via the Android share sheet (or saved to the phone), always complete for the chosen period: every day in the range includes ALL its material (notes, habits, goals, all voice recordings, all photos). Folder structure inside the ZIP: README.txt (explains everything in simple words), report.md (readable summary of the whole range: per-day table, notes, goals, stats, list of media per day), data.json (all structured data for the range), entries.csv, and a folder per day: days/2026-12-08/ containing notes/ (each note as a readable .md file with its lists), audio/ (recordings named by time), photos/ (named by time) and files/ (everything shared from other apps). Free notes without a date go in a notes/ folder at the top. Media names also appear inside data.json and report.md so an AI model can match them.
+- ✅ Export history: a small list of previous exports (period, size, date) with re-share and delete; exports never change the app's data.
+- ✅ Large exports: show progress with cancel, work in the background without freezing the app, split into several ZIP parts if the size is very large (user can choose the part size), and never lose data if cancelled.
+- ✅ "Copy for AI" button: a ready prompt plus the report text.
+- ✅ Full backup and restore to one local file (including recordings), and restore on another phone.
+- ✅ Nightly summary notification with the day score (can be turned off).
+- ✅ Copy last month's habits, slots and goals into a new month.
+- ✅ MONTH IN REVIEW: a screen of swipeable cards for any past or current month (like a story), plus a beautiful ready-to-share image. Contents: month name, completion percent, perfect days, best habit, longest streak, goals completed, best week, a short friendly sentence, the mascot reacting to the result. Several card styles, dark and light, Arabic and German (mirrored). Share as an image through the share sheet. Privacy switch to hide habit names and notes in the shared image. Current month shows "so far". Branches: month with little or no data, very long habit names, many streaks, image size and quality, sharing while the month is still running.
+- ✅ SMART REMINDERS (notifications, not alarms): uses the per-habit settings from phase 2. Flexible habits: a gentle reminder at the chosen time and, if still not done, one last gentle reminder near the end of the day. Time-bound habits: one reminder shortly before the window ends; after the window they are marked missed and never nag. Rules: never remind if already done; never during sleep hours; at most a limit per day (user sets, default 3); optional grouping into one notification ("3 habits left today"); action buttons Done / Remind me in 1 hour / Skip today right in the notification; global on/off and per-habit on/off; respects do-not-disturb. Scheduled with the system scheduler from events (no polling). Branches: habit checked from a widget while a reminder is pending (cancel it), habit edited or deleted, sleep time changed, midnight rollover, phone restarted, timezone change, reminders for archived habits, notification permission denied (explain and degrade gracefully).
+- ✅ If this phase is too big, split it into 10A (stats, month in review, export, backup) and 10B (reminders, feedback polish, final test) and tell the user in simple words.
+- ✅ Final full test of every step, every branch in known_branches, both languages, both themes, all animation tiers.
+- ✅ Branches: empty period, range with only some days having data, huge export (many recordings and photos; show progress and size), export while recording or shooting, date range where start is after end, exporting a period that includes days that were edited just now, month with 28-31 days, a photo or audio file missing on disk (note it in the report, do not fail), duplicate file names, very long ZIP names, share target that cannot take big files, restore of a corrupted or older-version file, not enough storage, month with no data, stats with only a few days of data (say "not enough data yet" instead of fake conclusions).
 </tasks>
 <done_when>
-- ❌ Export a single day, a week, a month and a custom range: each ZIP opens correctly and contains ALL notes, recordings and photos of every day in that period, with the right folder structure. Backup restores everything.
-- ❌ Stats show sensible results after a few days of data and honest messages when data is thin.
+- ✅ Export a single day, a week, a month and a custom range: each ZIP opens correctly and contains ALL notes, recordings and photos of every day in that period, with the right folder structure. Backup restores everything.
+- ✅ Stats show sensible results after a few days of data and honest messages when data is thin.
 </done_when>
 </step>
 

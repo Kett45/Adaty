@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   CheckCircle2,
-  Flame,
   Globe,
   Moon,
   Sparkles,
@@ -15,6 +14,7 @@ import {
 } from '../../core/DesignSystem';
 import { PWAInstallBanner } from '../../core/PWAInstallBanner';
 import { Language, ThemeMode } from '../../data/models';
+import { AnimatedMascotAvatar } from '../streak/FlameMascotComponents';
 
 export const WelcomeScreen: React.FC = () => {
   const { settings, setLanguage, setTheme, updateSettings, navigate, t } =
@@ -30,9 +30,15 @@ export const WelcomeScreen: React.FC = () => {
       <PWAInstallBanner />
 
       <DesignCard className="text-center py-6 px-4">
-        {/* Compact friendly emblem for 360x640 screen */}
-        <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/20 flex items-center justify-center mx-auto mb-3">
-          <Flame className="w-9 h-9 stroke-[2.2]" />
+        {/* Friendly Animated Nano Banana Flame Mascot for 360x640 screen */}
+        <div className="flex justify-center mb-3">
+          <AnimatedMascotAvatar
+            level="normal"
+            mood="happy"
+            isFrozen={false}
+            motionTier={settings.motionTier}
+            size="lg"
+          />
         </div>
 
         <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">

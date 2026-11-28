@@ -41,21 +41,35 @@ import {
   parseISODate,
   toISODate,
 } from '../../core/dateUtils';
-import { getKeepColorStyle } from '../../core/goalNoteUtils';
+import {
+  getKeepColorStyle,
+  getMonthKeyFromISO,
+} from '../../core/goalNoteUtils';
 import {
   calculateDayScore,
-  calculateHabitStreak,
   isHabitEntryCompleted,
   isHabitScheduledForDate,
   isTimeBoundWindowExpired,
 } from '../../core/habitUtils';
 import { getMotionConfig } from '../../core/animationSystem';
-import { Attachment, DayEntry, Habit } from '../../data/models';
+import { Attachment, DayEntry, Habit, MotionTier } from '../../data/models';
 import { CompactGoalRow } from '../goals/KeepChecklistComponents';
 import { HabitIconBadge } from '../habits/HabitIconBadge';
 import { NumberChooserModal } from '../habits/NumberChooserModal';
 import { DayScoreCard } from '../home/DayScoreCard';
 import { DayTimelineCard } from './DayTimelineCard';
+import {
+  calculateMonthlyFreezeSummary,
+  computeHabitStreakDetail,
+  FreezeWalletState,
+  HabitStreakDetail,
+  loadFreezeWallet,
+  saveFreezeWallet,
+} from '../streak/streakSystem';
+import {
+  HabitFlameBadge,
+  StreakStudioModal,
+} from '../streak/FlameMascotComponents';
 
 type DayFileFilter = 'all' | 'voice' | 'photos' | 'files';
 
@@ -92,6 +106,7 @@ export const DayScreen: React.FC = () => {
     deleteAttachmentWithUndo,
     deleteVoiceNoteWithUndo,
     deletePhotoWithUndo,
+    updateSettings,
     showToast,
     t,
   } = useApp();
@@ -99,10 +114,93 @@ export const DayScreen: React.FC = () => {
   const isAr = settings.language === 'ar';
   const motionCfg = getMotionConfig(settings.motionTier);
   const todayISO = toISODate(new Date());
+  const currentMonthKey = getMonthKeyFromISO(selectedDate);
 
   const [numberModalHabit, setNumberModalHabit] = useState<Habit | null>(null);
   const [quickGoalText, setQuickGoalText] = useState<string>('');
   const [fileFilter, setFileFilter] = useState<DayFileFilter>('all');
+  const [showStreakStudio, setShowStreakStudio] = useState(false);
+  const [freezeWallet, setFreezeWallet] = useState<FreezeWalletState>(() =>
+    loadFreezeWallet(currentMonthKey)
+  );
+
+  const freezeSummary = useMemo(
+    () =>
+      calculateMonthlyFreezeSummary(
+        currentMonthKey,
+        habits,
+        dayEntries,
+        freezeWallet,
+        todayISO
+      ),
+    [currentMonthKey, habits, dayEntries, freezeWallet, todayISO]
+  );
+
+  const streakDetailsByHabit = useMemo(() => {
+    const map: Record<string, HabitStreakDetail> = {};
+    let autoPool = freezeSummary.remainingCount;
+    for (const h of habits) {
+      const det = computeHabitStreakDetail(
+        h,
+        dayEntries,
+        selectedDate,
+        freezeWallet,
+        autoPool
+      );
+      map[h.id] = det;
+      if (det.isFrozen && autoPool > 0) {
+        autoPool = Math.max(0, autoPool - 1);
+      }
+    }
+    return map;
+  }, [habits, dayEntries, selectedDate, freezeWallet, freezeSummary.remainingCount]);
+
+  const bestStreakDetail = useMemo(() => {
+    return Object.values(streakDetailsByHabit).reduce<
+      HabitStreakDetail | undefined
+    >(
+      (best, cur) => (!best || cur.streak > best.streak ? cur : best),
+      undefined
+    );
+  }, [streakDetailsByHabit]);
+
+  const anyFrozen = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isFrozen),
+    [streakDetailsByHabit]
+  );
+  const anyMelting = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isMeltingToday),
+    [streakDetailsByHabit]
+  );
+  const anyAtRisk = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isAtRiskToday),
+    [streakDetailsByHabit]
+  );
+
+  const handleActivateManualFreeze = (habitId: string, dateISO: string) => {
+    if (freezeSummary.remainingCount <= 0) return;
+    const existing = freezeWallet.manualFrozenDatesByHabit[habitId] || [];
+    if (existing.includes(dateISO)) return;
+
+    const nextWallet: FreezeWalletState = {
+      ...freezeWallet,
+      manualFrozenDatesByHabit: {
+        ...freezeWallet.manualFrozenDatesByHabit,
+        [habitId]: [...existing, dateISO],
+      },
+    };
+    setFreezeWallet(nextWallet);
+    saveFreezeWallet(nextWallet);
+    showToast(
+      isAr
+        ? '🧊 تم تفعيل درع التجميد لحماية سلسلة العادة!'
+        : '🧊 Frost-Schutzschild für diese Gewohnheit aktiviert!'
+    );
+  };
+
+  const handleChangeMotionTier = async (tier: MotionTier) => {
+    await updateSettings({ motionTier: tier });
+  };
 
   // Day quick note state synced to selectedDate
   const existingDayNote = useMemo(
@@ -315,12 +413,18 @@ export const DayScreen: React.FC = () => {
         )}
       </DesignCard>
 
-      {/* Day Score Ring */}
+      {/* Day Score Ring, Streak Flame & Mascot Companion */}
       <DayScoreCard
         scheduledCount={dayScore.scheduledCount}
         completedCount={dayScore.completedCount}
         percent={dayScore.percent}
         isPerfectDay={dayScore.isPerfectDay}
+        bestStreakDetail={bestStreakDetail}
+        anyFrozen={anyFrozen}
+        anyMelting={anyMelting}
+        anyAtRisk={anyAtRisk}
+        freezeSummary={freezeSummary}
+        onOpenStreakStudio={() => setShowStreakStudio(true)}
       />
 
       {/* Phase 8: 24-Hour Day Timeline with Gliding Arrow & Sleep Shading */}
@@ -386,11 +490,7 @@ export const DayScreen: React.FC = () => {
                   {slotHabits.map((habit) => {
                     const entry = entriesForDate[habit.id];
                     const completed = isHabitEntryCompleted(habit, entry);
-                    const streak = calculateHabitStreak(
-                      habit,
-                      dayEntries,
-                      selectedDate
-                    );
+                    const streakDetail = streakDetailsByHabit[habit.id];
                     const { expired } = isTimeBoundWindowExpired(
                       habit,
                       slots,
@@ -443,19 +543,23 @@ export const DayScreen: React.FC = () => {
                                     : t('flexibleBadge')}
                                 </span>
                               )}
-                              {streak >= 3 && (
-                                <>
-                                  <span>·</span>
-                                  <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-0.5 tabular-nums">
-                                    <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
-                                    {formatDigits(
-                                      streak,
-                                      settings.language,
-                                      settings.numberStyle
-                                    )}
-                                  </span>
-                                </>
-                              )}
+                              {streakDetail &&
+                                (streakDetail.level !== 'none' ||
+                                  streakDetail.isFrozen) && (
+                                  <>
+                                    <span>·</span>
+                                    <HabitFlameBadge
+                                      detail={streakDetail}
+                                      language={settings.language}
+                                      numberStyle={settings.numberStyle}
+                                      motionTier={settings.motionTier}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowStreakStudio(true);
+                                      }}
+                                    />
+                                  </>
+                                )}
                             </div>
                           </div>
                         </button>
@@ -956,6 +1060,21 @@ export const DayScreen: React.FC = () => {
           />
         )}
       </AnimatePresence>
+
+      {/* Streak & Character Studio Drawer */}
+      <StreakStudioModal
+        isOpen={showStreakStudio}
+        onClose={() => setShowStreakStudio(false)}
+        habits={habits}
+        streakDetailsByHabit={streakDetailsByHabit}
+        freezeSummary={freezeSummary}
+        selectedDate={selectedDate}
+        language={settings.language}
+        numberStyle={settings.numberStyle}
+        motionTier={settings.motionTier}
+        onActivateManualFreeze={handleActivateManualFreeze}
+        onChangeMotionTier={handleChangeMotionTier}
+      />
     </div>
   );
 };

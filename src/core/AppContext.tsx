@@ -212,6 +212,12 @@ interface AppContextValue {
   savePhoto: (photo: Photo) => Promise<void>;
   updatePhotoCaption: (id: string, caption: string) => Promise<void>;
   deletePhotoWithUndo: (id: string) => Promise<void>;
+  // Phase 10 Backup Restore & Month Copy
+  reloadAllDataFromDatabase: () => Promise<void>;
+  copyMonthSetupToMonth: (
+    sourceMonthKey: string,
+    targetMonthKey: string
+  ) => Promise<{ copiedHabits: number; copiedGoals: number }>;
   // Feedback
   addFeedback: (item: FeedbackItem) => Promise<void>;
   toggleFeedbackStatus: (id: string) => Promise<void>;
@@ -2008,6 +2014,203 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setFeedbackList((prev) => prev.filter((f) => f.id !== id));
   }, []);
 
+  // =========================================================
+  // PHASE 10: RELOAD AFTER RESTORE & COPY MONTH SETUP
+  // =========================================================
+
+  const reloadAllDataFromDatabase = useCallback(async () => {
+    const [
+      { settings: loadedSettings, slots: loadedSlots, feedbackList: loadedFeedback },
+      loadedHabits,
+      loadedEntries,
+      loadedDayNotes,
+      loadedGoals,
+      loadedGoalSteps,
+      loadedNotes,
+      loadedAttachments,
+      loadedAlarms,
+      loadedTimers,
+      loadedPresets,
+      loadedStopwatches,
+      loadedLaps,
+      loadedCities,
+      loadedVoiceNotes,
+      loadedPhotos,
+    ] = await Promise.all([
+      initializeDatabaseDefaults(),
+      getAllFromStore<Habit>('habits'),
+      getAllFromStore<DayEntry>('dayEntries'),
+      getAllFromStore<DayNote>('dayNotes'),
+      getAllFromStore<Goal>('goals'),
+      getAllFromStore<GoalStep>('goalSteps'),
+      getAllFromStore<Note>('notes'),
+      getAllFromStore<Attachment>('attachments'),
+      getAllFromStore<AlarmRuntimeExtended>('alarms'),
+      getAllFromStore<TimerItem>('timers'),
+      getAllFromStore<TimerPreset>('timerPresets'),
+      getAllFromStore<StopwatchState>('stopwatch'),
+      getAllFromStore<Lap>('laps'),
+      getAllFromStore<City>('cities'),
+      getAllFromStore<VoiceNote>('voiceNotes'),
+      getAllFromStore<Photo>('photos'),
+    ]);
+
+    setSettings(loadedSettings);
+    setSlots(loadedSlots);
+    loadedHabits.sort((a, b) => a.order - b.order);
+    setHabits(loadedHabits);
+    setDayEntries(loadedEntries);
+    setDayNotes(loadedDayNotes);
+    loadedGoals.sort((a, b) => a.order - b.order);
+    setGoals(loadedGoals);
+    loadedGoalSteps.sort((a, b) => a.order - b.order);
+    setGoalSteps(loadedGoalSteps);
+    loadedNotes.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    setNotes(loadedNotes);
+    loadedAttachments.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    setAttachments(loadedAttachments);
+    setAlarms(loadedAlarms);
+    setTimers(loadedTimers);
+    setTimerPresets(loadedPresets);
+    if (loadedStopwatches.length > 0) {
+      setStopwatch(loadedStopwatches[0]);
+    }
+    loadedLaps.sort((a, b) => b.index - a.index);
+    setLaps(loadedLaps);
+    loadedCities.sort((a, b) => a.order - b.order);
+    setCities(loadedCities);
+    loadedVoiceNotes.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    setVoiceNotes(loadedVoiceNotes);
+    loadedPhotos.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    setPhotos(loadedPhotos);
+    setFeedbackList(loadedFeedback);
+  }, []);
+
+  const copyMonthSetupToMonth = useCallback(
+    async (
+      sourceMonthKey: string,
+      targetMonthKey: string
+    ): Promise<{ copiedHabits: number; copiedGoals: number }> => {
+      const targetStartISO = `${targetMonthKey}-01`;
+      const [ty, tm] = targetMonthKey.split('-').map(Number);
+      const targetDaysCount = new Date(ty || 2026, tm || 12, 0).getDate();
+      const targetEndISO = `${targetMonthKey}-${String(targetDaysCount).padStart(
+        2,
+        '0'
+      )}`;
+
+      let copiedHabits = 0;
+      const updatedHabits = [...habits];
+
+      for (let i = 0; i < updatedHabits.length; i++) {
+        const h = updatedHabits[i];
+        const belongsToSource =
+          h.startDate.startsWith(sourceMonthKey) ||
+          (h.startDate <= `${sourceMonthKey}-31` &&
+            (!h.endDate || h.endDate >= `${sourceMonthKey}-01`));
+
+        if (!belongsToSource) continue;
+
+        let changed = false;
+        let nextHabit = { ...h };
+
+        if (!nextHabit.active) {
+          nextHabit.active = true;
+          changed = true;
+        }
+        if (nextHabit.startDate > targetStartISO) {
+          nextHabit.startDate = targetStartISO;
+          changed = true;
+        }
+        if (nextHabit.endDate && nextHabit.endDate < targetEndISO) {
+          nextHabit.endDate = targetEndISO;
+          changed = true;
+        }
+        if (nextHabit.scope === 'dayOnly') {
+          nextHabit.scope = 'allMonth';
+          nextHabit.startDate =
+            nextHabit.startDate < targetStartISO
+              ? nextHabit.startDate
+              : targetStartISO;
+          changed = true;
+        }
+
+        if (changed) {
+          updatedHabits[i] = nextHabit;
+          await putInStore('habits', nextHabit);
+          copiedHabits++;
+        } else {
+          copiedHabits++;
+        }
+      }
+
+      setHabits(updatedHabits);
+
+      // Copy Month Goals & their steps from sourceMonthKey to targetMonthKey
+      const sourceGoals = goals.filter(
+        (g) =>
+          g.scope === 'month' &&
+          g.periodKey === sourceMonthKey &&
+          !g.archived
+      );
+      const existingTargetTexts = new Set(
+        goals
+          .filter(
+            (g) => g.scope === 'month' && g.periodKey === targetMonthKey
+          )
+          .map((g) => g.text.trim().toLowerCase())
+      );
+
+      let copiedGoals = 0;
+      const newGoals: Goal[] = [];
+      const newSteps: GoalStep[] = [];
+
+      for (const sg of sourceGoals) {
+        if (existingTargetTexts.has(sg.text.trim().toLowerCase())) {
+          continue;
+        }
+        const newGoalId = `goal_copy_${Date.now()}_${Math.random()
+          .toString(36)
+          .slice(2, 7)}`;
+        const clonedGoal: Goal = {
+          ...sg,
+          id: newGoalId,
+          periodKey: targetMonthKey,
+          done: false,
+          carriedOverFrom: sourceMonthKey,
+          createdAt: new Date().toISOString(),
+        };
+        await putInStore('goals', clonedGoal);
+        newGoals.push(clonedGoal);
+        copiedGoals++;
+
+        const sgSteps = goalSteps.filter((st) => st.goalId === sg.id);
+        for (const st of sgSteps) {
+          const clonedStep: GoalStep = {
+            ...st,
+            id: `step_copy_${Date.now()}_${Math.random()
+              .toString(36)
+              .slice(2, 7)}`,
+            goalId: newGoalId,
+            done: false,
+          };
+          await putInStore('goalSteps', clonedStep);
+          newSteps.push(clonedStep);
+        }
+      }
+
+      if (newGoals.length > 0) {
+        setGoals((prev) => [...prev, ...newGoals]);
+      }
+      if (newSteps.length > 0) {
+        setGoalSteps((prev) => [...prev, ...newSteps]);
+      }
+
+      return { copiedHabits, copiedGoals };
+    },
+    [habits, goals, goalSteps]
+  );
+
   const t = useCallback(
     (key: StringKey) => translate(settings.language, key),
     [settings.language]
@@ -2131,6 +2334,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         addFeedback,
         toggleFeedbackStatus,
         deleteFeedback,
+        reloadAllDataFromDatabase,
+        copyMonthSetupToMonth,
         showToast,
         t,
       }}

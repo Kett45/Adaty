@@ -36,14 +36,16 @@ import {
 } from '../../core/dateUtils';
 import {
   calculateDayScore,
-  calculateHabitStreak,
   isHabitEntryCompleted,
   isHabitScheduledForDate,
   isTimeBoundWindowExpired,
 } from '../../core/habitUtils';
-import { getKeepColorStyle } from '../../core/goalNoteUtils';
+import {
+  getMonthKeyFromISO,
+  getKeepColorStyle,
+} from '../../core/goalNoteUtils';
 import { getMotionConfig } from '../../core/animationSystem';
-import { DayEntry, Habit } from '../../data/models';
+import { DayEntry, Habit, MotionTier } from '../../data/models';
 import { DayScoreCard } from './DayScoreCard';
 import { HabitIconBadge } from '../habits/HabitIconBadge';
 import { NumberChooserModal } from '../habits/NumberChooserModal';
@@ -52,6 +54,21 @@ import {
   consumePendingWidgetCheckAnimation,
   PendingWidgetSyncEvent,
 } from '../widgets/widgetStorage';
+import {
+  calculateMonthlyFreezeSummary,
+  computeHabitStreakDetail,
+  FreezeWalletState,
+  HabitStreakDetail,
+  loadFreezeWallet,
+  saveFreezeWallet,
+} from '../streak/streakSystem';
+import {
+  AnimatedMascotAvatar,
+  HabitFlameBadge,
+  MilestoneCelebrationItem,
+  MilestoneCelebrationModal,
+  StreakStudioModal,
+} from '../streak/FlameMascotComponents';
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -72,6 +89,7 @@ export const HomeScreen: React.FC = () => {
     quickAddGoal,
     toggleGoalDone,
     deleteGoalWithUndo,
+    updateSettings,
     showToast,
     t,
   } = useApp();
@@ -79,11 +97,19 @@ export const HomeScreen: React.FC = () => {
   const isAr = settings.language === 'ar';
   const motionCfg = getMotionConfig(settings.motionTier);
   const todayISO = toISODate(new Date());
+  const currentMonthKey = getMonthKeyFromISO(selectedDate);
 
   const [numberModalHabit, setNumberModalHabit] = useState<Habit | null>(null);
   const [quickGoalText, setQuickGoalText] = useState<string>('');
   const [widgetSyncEvent, setWidgetSyncEvent] =
     useState<PendingWidgetSyncEvent | null>(null);
+  const [showStreakStudio, setShowStreakStudio] = useState(false);
+  const [freezeWallet, setFreezeWallet] = useState<FreezeWalletState>(() =>
+    loadFreezeWallet(currentMonthKey)
+  );
+  const [milestoneQueue, setMilestoneQueue] = useState<
+    MilestoneCelebrationItem[]
+  >([]);
 
   useEffect(() => {
     const ev = consumePendingWidgetCheckAnimation();
@@ -93,6 +119,128 @@ export const HomeScreen: React.FC = () => {
       return () => window.clearTimeout(timerId);
     }
   }, []);
+
+  const freezeSummary = useMemo(
+    () =>
+      calculateMonthlyFreezeSummary(
+        currentMonthKey,
+        habits,
+        dayEntries,
+        freezeWallet,
+        todayISO
+      ),
+    [currentMonthKey, habits, dayEntries, freezeWallet, todayISO]
+  );
+
+  const streakDetailsByHabit = useMemo(() => {
+    const map: Record<string, HabitStreakDetail> = {};
+    let autoPool = freezeSummary.remainingCount;
+    for (const h of habits) {
+      const det = computeHabitStreakDetail(
+        h,
+        dayEntries,
+        selectedDate,
+        freezeWallet,
+        autoPool
+      );
+      map[h.id] = det;
+      if (det.isFrozen && autoPool > 0) {
+        autoPool = Math.max(0, autoPool - 1);
+      }
+    }
+    return map;
+  }, [habits, dayEntries, selectedDate, freezeWallet, freezeSummary.remainingCount]);
+
+  // Queue milestone celebrations (3, 7, 14, 30, 60, 100) without stacking modals
+  useEffect(() => {
+    const newItems: MilestoneCelebrationItem[] = [];
+    const celebratedSet = new Set(freezeWallet.celebratedMilestones);
+
+    for (const h of habits) {
+      const det = streakDetailsByHabit[h.id];
+      if (det && det.milestoneReachedToday) {
+        const key = `${h.id}_${det.milestoneReachedToday}_${selectedDate}`;
+        if (!celebratedSet.has(key)) {
+          newItems.push({
+            key,
+            habitName: h.name,
+            streak: det.streak,
+            level: det.level,
+          });
+        }
+      }
+    }
+
+    if (newItems.length > 0) {
+      setMilestoneQueue((prev) => {
+        const existingKeys = new Set(prev.map((i) => i.key));
+        const toAdd = newItems.filter((i) => !existingKeys.has(i.key));
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+      });
+    }
+  }, [habits, streakDetailsByHabit, selectedDate, freezeWallet.celebratedMilestones]);
+
+  const handleDismissCurrentMilestone = () => {
+    if (milestoneQueue.length === 0) return;
+    const current = milestoneQueue[0];
+    const nextWallet: FreezeWalletState = {
+      ...freezeWallet,
+      celebratedMilestones: [
+        ...freezeWallet.celebratedMilestones,
+        current.key,
+      ],
+    };
+    setFreezeWallet(nextWallet);
+    saveFreezeWallet(nextWallet);
+    setMilestoneQueue((prev) => prev.slice(1));
+  };
+
+  const handleActivateManualFreeze = (habitId: string, dateISO: string) => {
+    if (freezeSummary.remainingCount <= 0) return;
+    const existing = freezeWallet.manualFrozenDatesByHabit[habitId] || [];
+    if (existing.includes(dateISO)) return;
+
+    const nextWallet: FreezeWalletState = {
+      ...freezeWallet,
+      manualFrozenDatesByHabit: {
+        ...freezeWallet.manualFrozenDatesByHabit,
+        [habitId]: [...existing, dateISO],
+      },
+    };
+    setFreezeWallet(nextWallet);
+    saveFreezeWallet(nextWallet);
+    showToast(
+      isAr
+        ? '🧊 تم تفعيل درع التجميد لحماية سلسلة العادة!'
+        : '🧊 Frost-Schutzschild für diese Gewohnheit aktiviert!'
+    );
+  };
+
+  const handleChangeMotionTier = async (tier: MotionTier) => {
+    await updateSettings({ motionTier: tier });
+  };
+
+  const bestStreakDetail = useMemo(() => {
+    return Object.values(streakDetailsByHabit).reduce<
+      HabitStreakDetail | undefined
+    >(
+      (best, cur) => (!best || cur.streak > best.streak ? cur : best),
+      undefined
+    );
+  }, [streakDetailsByHabit]);
+
+  const anyFrozen = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isFrozen),
+    [streakDetailsByHabit]
+  );
+  const anyMelting = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isMeltingToday),
+    [streakDetailsByHabit]
+  );
+  const anyAtRisk = useMemo(
+    () => Object.values(streakDetailsByHabit).some((d) => d.isAtRiskToday),
+    [streakDetailsByHabit]
+  );
 
   const weekDays = useMemo(
     () =>
@@ -340,19 +488,31 @@ export const HomeScreen: React.FC = () => {
         )}
       </DesignCard>
 
-      {/* Block 2: Animated Day Score Ring & Progress Card */}
+      {/* Block 2: Animated Day Score Ring, Streak Flame & Mascot Companion */}
       <DayScoreCard
         scheduledCount={dayScore.scheduledCount}
         completedCount={dayScore.completedCount}
         percent={dayScore.percent}
         isPerfectDay={dayScore.isPerfectDay}
+        bestStreakDetail={bestStreakDetail}
+        anyFrozen={anyFrozen}
+        anyMelting={anyMelting}
+        anyAtRisk={anyAtRisk}
+        freezeSummary={freezeSummary}
+        onOpenStreakStudio={() => setShowStreakStudio(true)}
       />
 
       {/* Block 3: Today's Habits Grouped by Ordered Slot */}
       {dayScore.scheduledCount === 0 ? (
-        <DesignCard className="text-center py-7 px-4 space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
-            <Sparkles className="w-7 h-7" />
+        <DesignCard className="text-center py-6 px-4 space-y-3">
+          <div className="flex justify-center">
+            <AnimatedMascotAvatar
+              level="ember"
+              mood="sleepy"
+              isFrozen={false}
+              motionTier={settings.motionTier}
+              size="lg"
+            />
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
@@ -448,11 +608,7 @@ export const HomeScreen: React.FC = () => {
                     {slotHabits.map((habit) => {
                       const entry = entriesForSelectedDate[habit.id];
                       const completed = isHabitEntryCompleted(habit, entry);
-                      const streak = calculateHabitStreak(
-                        habit,
-                        dayEntries,
-                        selectedDate
-                      );
+                      const streakDetail = streakDetailsByHabit[habit.id];
                       const { expired } = isTimeBoundWindowExpired(
                         habit,
                         slots,
@@ -510,19 +666,23 @@ export const HomeScreen: React.FC = () => {
                                   </span>
                                 )}
 
-                                {streak >= 3 && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-0.5 tabular-nums">
-                                      <Flame className="w-3 h-3 fill-amber-500 text-amber-500" />
-                                      {formatDigits(
-                                        streak,
-                                        settings.language,
-                                        settings.numberStyle
-                                      )}
-                                    </span>
-                                  </>
-                                )}
+                                {streakDetail &&
+                                  (streakDetail.level !== 'none' ||
+                                    streakDetail.isFrozen) && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <HabitFlameBadge
+                                        detail={streakDetail}
+                                        language={settings.language}
+                                        numberStyle={settings.numberStyle}
+                                        motionTier={settings.motionTier}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setShowStreakStudio(true);
+                                        }}
+                                      />
+                                    </>
+                                  )}
                               </div>
                             </div>
                           </button>
@@ -806,6 +966,30 @@ export const HomeScreen: React.FC = () => {
           />
         )}
       </AnimatePresence>
+
+      {/* Queued Milestone Celebrations (3, 7, 14, 30, 60, 100 days) */}
+      <MilestoneCelebrationModal
+        queue={milestoneQueue}
+        language={settings.language}
+        numberStyle={settings.numberStyle}
+        motionTier={settings.motionTier}
+        onDismissCurrent={handleDismissCurrentMilestone}
+      />
+
+      {/* Streak & Character Studio Drawer */}
+      <StreakStudioModal
+        isOpen={showStreakStudio}
+        onClose={() => setShowStreakStudio(false)}
+        habits={habits}
+        streakDetailsByHabit={streakDetailsByHabit}
+        freezeSummary={freezeSummary}
+        selectedDate={selectedDate}
+        language={settings.language}
+        numberStyle={settings.numberStyle}
+        motionTier={settings.motionTier}
+        onActivateManualFreeze={handleActivateManualFreeze}
+        onChangeMotionTier={handleChangeMotionTier}
+      />
     </div>
   );
 };
